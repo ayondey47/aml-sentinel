@@ -94,16 +94,21 @@ def _plant_layering(rng, ids, truth, txns):
 
 
 def _plant_mule_rings(rng, ring_groups, truth, txns):
+    ext_seq = [4000]
     for members in ring_groups:
         hub, spokes = members[0], members[1:]
         start = int(rng.integers(0, SIM_DAYS - 40))
         for sp in spokes:
-            for _ in range(int(rng.integers(3, 6))):
+            # each mule collects from 9-14 distinct victim senders
+            collected = 0.0
+            for _ in range(int(rng.integers(9, 15))):
+                amt = rng.uniform(500, 3000)
+                collected += amt
                 txns.append(_txn(_rand_ts(rng, start, start + 20),
-                                 f"EXT{int(rng.integers(4000, 4500)):05d}", sp,
-                                 rng.uniform(500, 3000), "transfer"))
+                                 f"EXT{ext_seq[0]:05d}", sp, amt, "transfer"))
+                ext_seq[0] += 1
             txns.append(_txn(_rand_ts(rng, start + 20, start + 25), sp, hub,
-                             rng.uniform(2000, 9000), "transfer"))
+                             collected * 0.9, "transfer"))
         txns.append(_txn(_rand_ts(rng, start + 25, start + 30), hub,
                          f"EXT{int(rng.integers(4500, 4600)):05d}",
                          rng.uniform(20000, 60000), "wire", "US", "AE"))
@@ -113,11 +118,16 @@ def _plant_mule_rings(rng, ring_groups, truth, txns):
 
 def _plant_dormant(rng, ids, truth, txns):
     for cid in ids:
+        # genuine early activity, then a long quiet period, then a burst
+        for _ in range(3):
+            txns.append(_txn(_rand_ts(rng, 0, 60), cid,
+                             f"EXT{int(rng.integers(0, 3000)):05d}",
+                             rng.uniform(50, 400), "ach"))
         burst_start = SIM_DAYS - int(rng.integers(40, 80))
         for _ in range(int(rng.integers(4, 8))):
             txns.append(_txn(_rand_ts(rng, burst_start, burst_start + config.DORMANT_BURST_DAYS),
                              f"EXT{int(rng.integers(5000, 5200)):05d}", cid,
-                             rng.uniform(4000, 15000), "wire"))
+                             rng.uniform(5000, 15000), "wire"))
         truth.append({"customer_id": cid, "typology": "dormant_activation"})
 
 

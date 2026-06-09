@@ -103,12 +103,11 @@ def rule_dormant_activation(txns: pd.DataFrame,
                             customers: pd.DataFrame) -> list[RuleHit]:
     ct = _customer_txns(txns)
     hits = []
-    opened = customers.set_index("customer_id")["opened_date"].map(pd.Timestamp)
     for cid, g in ct.groupby("customer_id"):
         g = g.sort_values("timestamp")
-        first_ts = g["timestamp"].iloc[0]
-        gap_start = opened.get(cid, first_ts)
-        gaps = g["timestamp"].diff().dt.days.fillna((first_ts - gap_start).days)
+        # only gaps between transactions count as dormancy — an account that
+        # simply started transacting late is not a dormant-activation case
+        gaps = g["timestamp"].diff().dt.days.fillna(0)
         idle_idx = gaps[gaps >= config.DORMANT_DAYS].index
         for i in idle_idx:
             wake = g.loc[i, "timestamp"]
@@ -133,8 +132,9 @@ def rule_fan_in_fan_out(txns: pd.DataFrame) -> list[RuleHit]:
             win = g[(g["timestamp"] >= anchor["timestamp"])
                     & (g["timestamp"] <= anchor["timestamp"] + window)]
             uniq = win["sender_id"].nunique()
-            if uniq >= config.FAN_MIN_COUNTERPARTIES:
-                inflow = win["amount"].sum()
+            inflow = win["amount"].sum()
+            if (uniq >= config.FAN_MIN_COUNTERPARTIES
+                    and inflow >= config.FAN_MIN_INFLOW_USD):
                 out_win = debits[(debits["sender_id"] == cid)
                                  & (debits["timestamp"] >= anchor["timestamp"])
                                  & (debits["timestamp"] <= anchor["timestamp"]

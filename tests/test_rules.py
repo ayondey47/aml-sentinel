@@ -71,8 +71,9 @@ def test_rapid_layering_ignores_slow_money():
 def test_dormant_activation_fires():
     customers = pd.DataFrame([{"customer_id": "C0020",
                                "opened_date": "2023-01-01"}])
-    rows = [_row(pd.Timestamp("2026-04-01") + pd.Timedelta(days=i),
-                 "EXT05001", "C0020", 6000) for i in range(4)]
+    rows = [_row(pd.Timestamp("2025-05-01"), "EXT05000", "C0020", 150)]
+    rows += [_row(pd.Timestamp("2026-04-01") + pd.Timedelta(days=i),
+                  "EXT05001", "C0020", 6000) for i in range(4)]
     hits = rule_dormant_activation(_txns(rows), customers)
     assert len(hits) == 1 and hits[0].rule_id == "dormant_activation"
 
