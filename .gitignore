@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+data/sentinel.db
+data/generated/
+data/networks/
+.venv/
