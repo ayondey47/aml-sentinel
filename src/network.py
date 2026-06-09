@@ -16,19 +16,25 @@ def build_graph(txns: pd.DataFrame) -> nx.DiGraph:
 
 def detect_rings(g: nx.DiGraph, min_members: int = 4,
                  min_flow: float = 5000.0) -> list[set]:
-    """Customer clusters with fan-in -> consolidation shape."""
+    """Customer clusters with fan-in -> consolidation shape.
+
+    Normal traffic flows customer<->external, so customer-to-customer edges
+    are the distinctive mule-ring signature; rings are connected components
+    of that subgraph.
+    """
+    cc_edges = [(s, r) for s, r in g.edges
+                if str(s).startswith("C") and str(r).startswith("C")]
+    cc = g.edge_subgraph(cc_edges) if cc_edges else nx.DiGraph()
     rings = []
-    for comp in nx.weakly_connected_components(g):
-        custs = {n for n in comp if str(n).startswith("C")}
-        if len(custs) < min_members:
+    for comp in nx.weakly_connected_components(cc):
+        if len(comp) < min_members:
             continue
-        sub = g.subgraph(comp)
+        sub = cc.subgraph(comp)
         # a hub: customer receiving from >= 3 other customers
-        hubs = [n for n in custs
-                if sum(1 for p in sub.predecessors(n) if str(p).startswith("C")) >= 3]
+        hubs = [n for n in comp if sub.in_degree(n) >= 3]
         flow = sum(d["amount"] for _, _, d in sub.edges(data=True))
         if hubs and flow >= min_flow:
-            rings.append(custs)
+            rings.append(set(comp))
     return rings
 
 

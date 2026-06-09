@@ -26,8 +26,11 @@ def build_alerts(hits: list[RuleHit], sanctions_hits: dict) -> list[Alert]:
     by_customer: dict[str, list[RuleHit]] = {}
     for h in hits:
         by_customer.setdefault(h.customer_id, []).append(h)
-    for cid in sanctions_hits:
-        by_customer.setdefault(cid, [])
+    for cid, sanc in sanctions_hits.items():
+        # review-level fuzzy hits attach to existing alerts only;
+        # confirmed matches alert on their own
+        if sanc["level"] == "match":
+            by_customer.setdefault(cid, [])
 
     alerts = []
     for cid, chits in by_customer.items():
@@ -38,7 +41,7 @@ def build_alerts(hits: list[RuleHit], sanctions_hits: dict) -> list[Alert]:
         score = 100 * (1 - miss)
         rule_ids = sorted({h.rule_id for h in chits})
         sanc = sanctions_hits.get(cid)
-        if sanc:
+        if sanc and sanc["level"] == "match":
             score += config.SANCTIONS_BOOST
             if not rule_ids:
                 rule_ids = ["sanctions_match"]
